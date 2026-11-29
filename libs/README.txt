@@ -1,8 +1,9 @@
 Put the jars SeedGenGlobe compiles against here (they are not included in this repository):
 
   DistantHorizons-3.0.3-b-26.1.2*.jar   (the stock build or the atlasfix build, either works)
-  Big Globe-6.4.0-MC26.1.2.jar          (download it from Big Globe's Modrinth or GitHub page;
-                                          Big Globe's license does not allow re-hosting it; 6.3.0 works too)
+  Big Globe-6.5.2-MC26.1.2.jar          (download it from Big Globe's Modrinth or GitHub page;
+                                          Big Globe's license does not allow re-hosting it; 6.5.0 or newer,
+                                          SeedGenGlobe 1.6.0 no longer compiles against 6.4.0 or older)
   xaeroworldmap-fabric-26.1.2-1.47.2.jar (Xaero's World Map; needed to compile the Xaero integration)
   xaerominimap-fabric-26.1.2-26.6.2.jar  (Xaero's Minimap)
   Vertigo-*.jar                          (optional; a stub of its API is in src/vertigoStubs)

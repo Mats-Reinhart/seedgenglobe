@@ -30,8 +30,9 @@ Columns are computed in 2 x 2 quads exactly the way Big Globe's chunk generator 
   same scripts as real chunks, so mountains, coasts and rivers line up with the terrain you later walk on.
 - Biomes from Big Globe's biome script, and with `bigGlobeColors` Big Globe's per-position grass, foliage and water
   colours instead of flat per-biome colours.
-- Approximate tree canopies from Big Globe's foliage, wood palette and river data, so forests stay forests at a
-  distance. Big Globe places trees as features after terrain, so without this distant forests would be bare.
+- Approximate tree canopies from Big Globe's foliage and wood palette data and the ground its natural trees need
+  (grass, dirt, mud, sand, ...), so forests stay forests at a distance. Big Globe places trees as features after
+  terrain, so without this distant forests would be bare.
 - Ground cover (`groundCover`): the short grass, ferns, dead bushes, flower patches, cherry petals, leaf litter, bushes,
   sticks and rocks Big Globe's surface decorators place, with the same chances and Big Globe's own flower patch layout
   (exact on servers and in singleplayer, statistical on multiplayer clients, which do not receive the flower
@@ -86,8 +87,10 @@ section takes a few CPU-seconds whatever its size (much more with structures far
   villages, houses, campfires, lakes, wells and windmills are left out of LODs that are not carved
   (`skipCaveOverriders`): computing the cave noise they change took a third of all generation time near structures,
   and the Fill underground never reads it. Ocean monuments are first checked against the biomes of their chunk's
-  centre column (`earlyBiomeCheck`), like Minecraft 26.3's early structure biome checks, before Minecraft samples
-  225 biome columns around each candidate.
+  centre column (`earlyBiomeCheck`, from Big Globe's list of the biomes a column can have) before Minecraft samples
+  225 biome columns around each candidate. This started as a backport of Minecraft 26.3's early structure biome
+  checks and is still needed on 26.3: for monuments Minecraft checks the surroundings first, and in Big Globe worlds
+  its own early checks never rule a chunk out.
 - Progress: the overlay (`progressOverlay`) shows sections running and waiting, the speed, how far out LODs and the
   map are complete and what slows generation down; the chat (`chatProgress`) says when they are complete out to 64,
   128, 256, ... chunks and when everything is done; and while sections are generated the log gets a summary
@@ -100,17 +103,19 @@ section takes a few CPU-seconds whatever its size (much more with structures far
 
 ## Requirements
 
-- Minecraft 26.1.x on Fabric (built for 26.1.2), Fabric Loader 0.19.5 or newer (0.20.1 works), Fabric API, Java 25.
-  The same jar also loads on Minecraft 26.2 (see the Distant Horizons line)
+- Minecraft 26.1.x, 26.2 or 26.3 on Fabric (one jar, built for 26.1.2), Fabric Loader 0.19.5 or newer (0.20.1
+  works), Fabric API, Java 25 (see the Distant Horizons line for 26.2 and 26.3)
 - Distant Horizons 3.0.x (API 6). Built and checked against 3.0.3-b with the atlasfix patch (which only touches
   DH's Iris texture code, so the plain 3.0.3-b works the same). On other versions the generator keeps working; any
   of SeedGenGlobe's DH mixins that do not fit are left out and listed on the status page. There is no 3.0.x for
-  Minecraft 26.2 (its first build for 26.2 is 3.1.0-b); with 3.3.3 for 26.2, three mixins are left out (multiplayer
-  client generation's queue integration, `dhChunkLodBuilding` and the Vertigo guard, Big Globe colours), and 3.3.3
-  does not load next to Vertigo
-- Big Globe 6.x (checked against 6.4.0, its builds for Minecraft 26.1.2 and 26.2)
-- Optional: Mod Menu (18.x on 26.1, 20.x on 26.2; the settings screen), Xaero's World Map 1.47.x and Xaero's Minimap
-  26.6.x (see below), Vertigo, Iris, Sodium, Lithium, C2ME, Noisium, ScalableLux
+  Minecraft 26.2 or 26.3 (the first builds are 3.1.0-b for 26.2 and 3.3.0 for 26.3); with 3.3.3 for 26.2 or 3.3.4
+  for 26.3, three mixins are left out (multiplayer client generation's queue integration, `dhChunkLodBuilding` and
+  the Vertigo guard, Big Globe colours), and those builds do not load next to Vertigo
+- Big Globe 6.5.0 or newer (checked against 6.5.2, its builds for Minecraft 26.1.2, 26.2 and 26.3). Big Globe 6.5
+  changed classes SeedGenGlobe uses, so SeedGenGlobe 1.5.0 and older do not work with it, and 1.6.0 does not work with
+  Big Globe 6.4 or older
+- Optional: Mod Menu (18.x on 26.1, 20.x on 26.2, 21.x on 26.3; the settings screen), Xaero's World Map 1.47.x and
+  Xaero's Minimap 26.6.x (see below), Vertigo, Iris, Sodium, Lithium, C2ME, Noisium, ScalableLux
 
 ## Where to install it
 
@@ -339,7 +344,7 @@ of sections.)
 | `sampleCellCenter` | Sample cell centres | `true` | Sample the centre of each LOD cell instead of its corner. *Takes effect when a world is loaded again.* |
 | `fullStructurePrecompute` | Full structure precompute | `false` | Before structures reshape the terrain around them, compute every column value any of Big Globe's structure overriders reads, as Big Globe's chunk generator does (1.3.0). Off computes only what the overriders of the structures nearby read, which saves time next to structures; turn on if LODs there differ from the real terrain. *Takes effect when a world is loaded again.* |
 | `skipCaveOverriders` | Skip cave-only overriders | `true` | Next to villages, houses, campfires, lakes, wells and windmills, Big Globe raises its cave noise under the surface so no cave opens beneath them. Computing that noise was a third of all generation time near structures, yet LODs that are not carved (the Fill underground) never read it. On: those overriders are left out of LODs that are not carved, but only when they are exactly the scripts SeedGenGlobe was checked against and Big Globe's cave carver is the only terrain layer that reads cave noise. Off runs them as 1.4.0 did. Full structure precompute turns this off. *Takes effect when a world is loaded again.* |
-| `earlyBiomeCheck` | Early monument biome check | `true` | Before Minecraft samples the surroundings of a possible ocean monument (225 biome columns for every candidate chunk), check that the centre column of its chunk, where Big Globe checks the monument's biome in the end, has a biome the monument allows at some height, like the early biome checks of Minecraft 26.3. The same monuments, found faster on land. Off: every candidate is sampled as in 1.4.0. *Takes effect when a world is loaded again.* |
+| `earlyBiomeCheck` | Early monument biome check | `true` | Before Minecraft samples the surroundings of a possible ocean monument (225 biome columns for every candidate chunk), check that the centre column of its chunk, where Big Globe checks the monument's biome in the end, has a biome the monument allows at some height (from Big Globe's list of the biomes a column can have). Minecraft 26.3's own early biome checks come after those surroundings for monuments and never rule out a chunk in Big Globe worlds. The same monuments, found faster on land. Off: every candidate is sampled as in 1.4.0. *Takes effect when a world is loaded again.* |
 | `updateParentSections` | Update parent sections | `false` | Let generated sections also be merged into their coarser parents (Distant Horizons' default). Such a parent holds only part of its area until all of it is generated, and Distant Horizons draws it in place of finer sections still loading. Off avoids those holes; Generate parent sections makes the parents whole instead. *Takes effect when a world is loaded again.* |
 | `generateParentSections` | Generate parent sections | `true` | Let Distant Horizons also ask for the coarser sections it draws in place of finer ones while those load and after you move away, in dimensions SeedGenGlobe generates. Off: those stay empty, so moving shows holes that only close when you come near. Costs about a third more sections. |
 | `generatorPriority` | (file only) | `2026` | Distant Horizons world generator override priority. Must differ from other generator mods; higher than Big Globe's own (10). (11-1000000) *Takes effect when a world is loaded again.* |

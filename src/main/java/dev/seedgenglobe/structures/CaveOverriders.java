@@ -35,7 +35,8 @@ import builderb0y.scripting.parsing.input.ScriptUsage;
  * An overrider is only left out when it is exactly one of the scripts reviewed here (whitespace aside): a script that
  * measures distances to structure pieces and calls {@code excludeSurface}, with Big Globe's
  * {@code cave_exclude_surface} as its only include, which reads the surface height and adds to the cave noise and
- * writes nothing else. They are the same in Big Globe 6.3.0, 6.4.0 and its Minecraft 26.2 build. Any other text, a data
+ * writes nothing else. They are the same in Big Globe 6.3.0, 6.4.0 and 6.5.2 (its Minecraft 26.1.2, 26.2 and 26.3
+ * builds alike, as are the terrain layers and script files). Any other text, a data
  * pack's version or a later Big Globe's, runs as before. So does everything when the terrain layers are not as
  * reviewed: a layer that runs without carving must not read the cave traits, and the cave carver must be seen reading
  * them behind its {@code hints.carve} check (which also shows that Big Globe's dependency tracking can be trusted).

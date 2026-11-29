@@ -14,9 +14,9 @@ import net.minecraft.client.gui.screens.Screen;
 import dev.seedgenglobe.SeedGenGlobe;
 
 /**
- * Opening screens and asking whether the HUD is hidden, on Minecraft 26.1 and 26.2 alike.
+ * Opening screens and asking whether the HUD is hidden, on Minecraft 26.1 to 26.3 alike.
  * <p>
- * Minecraft 26.2 moved these three members, and nothing else SeedGenGlobe uses:
+ * Minecraft 26.2 moved these three members, and nothing else SeedGenGlobe's screens use (26.3 kept 26.2's):
  * <ul>
  * <li>{@code Minecraft.setScreen(Screen)} became {@code Minecraft.gui.setScreen(Screen)},</li>
  * <li>the field {@code Minecraft.screen} became {@code Minecraft.gui.screen()},</li>

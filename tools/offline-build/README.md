@@ -72,14 +72,29 @@ requirement strings of `GlobeMixinPlugin` are read from its constant pool and ch
 shows which mixins the plugin would leave out there. Members looked up by name at runtime (`ClientScreens`'s method
 handles, for example) are not seen and need a manual look with `javap`.
 
-For 1.5.0 (13,945 references and mixin points per run):
+For 1.6.0 (14,110 references and mixin points per run; Minecraft 26.3's launcher profile has no Fabric Loader, so
+its run uses Fabric Loader 0.20.1 with the same Mixin and ASM libraries Fabric's 26.3 profile lists):
 
 | Environment | Missing or wrong | Plugin requirements |
 |---|---|---|
-| Minecraft 26.1.2, Fabric API 0.155.3, Mod Menu 18.0.2, Distant Horizons 3.0.3-b atlasfix, Big Globe 6.4.0-MC26.1.2, Xaero's World Map 1.47.2 / Minimap 26.6.2, Vertigo 1.2.7-MC26.1.2 | 1 (below) | 54 of 54 met |
-| Minecraft 26.2, Fabric API 0.161.0+26.2, Mod Menu 20.0.3, Distant Horizons 3.0.3-b atlasfix (its API, as no 3.0.x exists for 26.2), Big Globe 6.4.0-MC26.2, Xaero's World Map 1.47.1 / Minimap 26.6.1 for 26.2, Vertigo 1.2.7-MC26.2 | 1 (below) | 54 of 54 met |
-| The same with Distant Horizons 3.3.3-26.2 | 6 | 51 of 54: `NetworkRequestQueueMixin`, `SharedApiMixin` and `ClientBlockStateColorCacheMixin` are left out, which covers the three mixin findings; the other two are `Config.Server.Experimental` (read in a `catch (LinkageError)`) and `DhSectionPos.ICancelablePrimitiveLongConsumer` (only reached through the left-out queue mixin) |
+| Minecraft 26.1.2, Fabric API 0.155.3, Mod Menu 18.0.2, Distant Horizons 3.0.3-b atlasfix, Big Globe 6.5.2-MC26.1.2, Xaero's World Map 1.47.2 / Minimap 26.6.2, Vertigo 1.2.7-MC26.1.2 | 7 (structure guard selectors, below) | 54 of 54 met |
+| Minecraft 26.2, Fabric API 0.161.0+26.2, Mod Menu 20.0.3, Distant Horizons 3.0.3-b atlasfix (its API, as no 3.0.x exists for 26.2), Big Globe 6.5.2-MC26.2, Xaero's World Map 1.47.1 / Minimap 26.6.1 for 26.2, Vertigo 1.2.7-MC26.2 | 7 (the same) | 54 of 54 met |
+| The same with Distant Horizons 3.3.3-26.2 | 12 | 51 of 54: `NetworkRequestQueueMixin`, `SharedApiMixin` and `ClientBlockStateColorCacheMixin` are left out, which covers the three mixin findings; the other two are `Config.Server.Experimental` (read in a `catch (LinkageError)`) and `DhSectionPos.ICancelablePrimitiveLongConsumer` (only reached through the left-out queue mixin) |
+| Minecraft 26.3, Fabric API 0.166.2+26.3, Mod Menu 21.0.1, Distant Horizons 3.0.3-b atlasfix (its API, as no 3.0.x exists for 26.3), Big Globe 6.5.2-MC26.3, Xaero's World Map 1.47.2 / Minimap 26.6.2 for 26.3, Vertigo 1.2.7-MC26.3 | 5 (structure guard selectors) | 54 of 54 met |
+| The same with Distant Horizons 3.3.4-26.3 | 10 | 51 of 54, the same three mixins and two classes as with 3.3.3 |
 
-The one finding in every environment is the structure guard's `@Inject` selector
-`StructureManager.getStructureWithPieceAt(BlockPos, ResourceKey)`, an overload neither 26.1.2 nor 26.2 has. It is one
-of five selectors of a `require = 0` injection whose other four exist, so Mixin only leaves that one out (as in 1.4.0).
+The findings in every environment are `@Inject` selectors of the structure guard (`StructureManagerCaptureMixin`, all
+`require = 0`) for methods only the other Minecraft version has: 26.3 replaced `startsForStructure(ChunkPos, ...)`,
+`startsForStructure(SectionPos, ...)` and `getStructureWithPieceAt(BlockPos, Structure)` with overloads that take ints,
+removed `hasAnyStructureAt` and added int overloads of `structureHasPieceAt` and `getAllStructuresAt` and
+`getStructureAt(BlockPos, HolderSet)`. The guard lists both versions' methods, so on 26.1.2 and 26.2 the six 26.3
+ones are missing and on 26.3 the four older ones; `getStructureWithPieceAt(BlockPos, ResourceKey)` exists on none of
+them (as since 1.4.0). Mixin leaves out a selector that matches nothing and applies the others.
+
+New in 1.6.0 and looked up by name, so checked with `javap` instead: `BiomeLookup` (26.1/26.2 `BiomeSource.getNoiseBiome`
+with a climate sampler, 26.3 `BiomeSource.createUncachedResolver` and `BiomeResolver.getNoiseBiome(int, int, int)`)
+and `Features` (the `minecraft:worldgen/configured_feature` and `minecraft:worldgen/feature` registries,
+`ConfiguredFeature.feature()` and `config()` up to 26.2, Big Globe's `FeatureAdapter.config()` on 26.3).
+
+For 1.5.0 (13,945 references and mixin points per run, Big Globe 6.4.0) the same environments up to 26.2 had 1, 1 and
+6 findings: the `ResourceKey` selector and the five Distant Horizons 3.3.3 ones.

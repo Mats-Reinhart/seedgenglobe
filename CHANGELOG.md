@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.6.0
+
+### Big Globe 6.5
+- **Requires Big Globe 6.5.0 or newer** (checked against 6.5.2, its builds for Minecraft 26.1.2, 26.2 and 26.3).
+  Big Globe 6.5 changed classes SeedGenGlobe uses, and SeedGenGlobe 1.5.0 fails on it: the call that reads every
+  terrain column, and raw-generation structures that place features, no longer link. 1.6.0 in turn does not run on
+  Big Globe 6.4 or older; Fabric Loader says so at start-up.
+- Big Globe 6.5 now lists a column's terrain runs from the top down (its "Distant Horizons hyperspeed generation"
+  fix); LOD columns are built in that order.
+- Big Globe 6.5 can save its structures with the world. SeedGenGlobe's structure lookups for LODs still never go into
+  Big Globe's structure caches, so LOD-only structures are not saved there either.
+- Trees: Big Globe 6.5.1 removed the decision tree that kept trees out of rivers, off beaches and out of shallow
+  water; its natural trees now grow wherever their trunk has ground to stand on (grass, dirt, podzol, mud, sand, ...).
+  LOD tree canopies follow: no more gaps along river banks and low coasts where the real world now has trees, and
+  none on ground a tree cannot stand on.
+- Big Globe 6.5's flower controller (ground cover flower patches) is found in Minecraft 26.3's feature registry too.
+
+### Minecraft 26.3
+- The same jar now also loads on Minecraft 26.3 (`minecraft` `>=26.1 <26.4`). Minecraft 26.3 changed what
+  SeedGenGlobe's structure code used: configured features are gone (a feature carries its own configuration), biome
+  sources no longer answer biomes directly (they hand out resolvers), and the random state has no climate sampler.
+  SeedGenGlobe now asks Big Globe's own biome source on every version, and reads configured features by name.
+- The structure guard (which keeps structure pieces in LODs from asking the real world about structures) also covers
+  the methods Minecraft 26.3 added or replaced with int coordinates.
+- Settings screen, status page, regeneration prompt and the progress overlay need nothing new: 26.3 kept 26.2's
+  screen handling.
+- Everything links against Minecraft 26.3, Fabric API 0.166.2, Mod Menu 21.0.1, Big Globe 6.5.2 for 26.3, Xaero's World
+  Map 1.47.2 and Minimap 26.6.2 for 26.3 and Vertigo 1.2.7 for 26.3.
+- **Distant Horizons 3.0.3 does not exist for Minecraft 26.3 either**: its builds for 26.3 are 3.3.0 to 3.3.4. With
+  3.3.4, the same three mixins as with 3.3.3 on 26.2 are left out (multiplayer client generation's queue integration,
+  the gate behind `dhChunkLodBuilding` and the Vertigo guard, Big Globe colours), and 3.3.4 refuses to load next to
+  Vertigo. Only 3.0.3 is supported and checked.
+
+### The speed-ups from 1.5.0
+- **Early monument biome check** (`earlyBiomeCheck`) is still needed on Minecraft 26.3, which it was brought over
+  from: for ocean monuments, 26.3 still samples the 225 surrounding biome columns first and only then checks the
+  centre, and in Big Globe worlds its new early checks never rule out a chunk (Big Globe asks Minecraft for a
+  generation point with every biome allowed and checks the biome itself afterwards). Faster now: instead of reading
+  the centre column a biome per 4 blocks (512 heights in the overworld, the whole column on land), it asks Big Globe
+  6.5's new list of the biomes a column can have, which costs one surface biome. The same monuments as before.
+- **Skip cave-only overriders** (`skipCaveOverriders`) is still needed and still exact: Big Globe 6.5 left the six
+  overriders, their include, the terrain layers and all script files unchanged in all three builds.
+- The reused segment lists stay; Minecraft 26.3's buffer pooling is for its own noise router, which Big Globe does not
+  use.
+
 ## 1.5.0
 
 ### Big Globe 6.4.0

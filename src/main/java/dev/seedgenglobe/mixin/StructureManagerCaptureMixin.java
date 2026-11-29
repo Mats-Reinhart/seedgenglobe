@@ -23,6 +23,10 @@ import dev.seedgenglobe.structures.CaptureGuard;
  * normal priority, filling Big Globe's real caches. Such answers never change what a LOD shows, so they are skipped.
  * Every other caller (the game, other mods, real chunk generation) is untouched: the guard only holds on the thread
  * that is placing a LOD section's structures (see {@link CaptureGuard}).
+ * <p>
+ * Minecraft 26.3 replaced some of these methods with ones that take block or chunk coordinates as ints, and added
+ * such overloads to others. Both versions' methods are listed; every injection here has {@code require = 0}, so
+ * each Minecraft version gets the ones it has.
  */
 @Mixin(value = StructureManager.class, remap = false)
 public abstract class StructureManagerCaptureMixin {
@@ -30,11 +34,13 @@ public abstract class StructureManagerCaptureMixin {
 	@Inject(
 		method = {
 			"getStructureAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/Structure;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
+			"getStructureAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/HolderSet;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
 			"getStructureWithPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
 			"getStructureWithPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/tags/TagKey;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
 			"getStructureWithPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/HolderSet;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
 			"getStructureWithPieceAt(Lnet/minecraft/core/BlockPos;Ljava/util/function/Predicate;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
-			"getStructureWithPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/Structure;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;"
+			"getStructureWithPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/Structure;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
+			"getStructureWithPieceAt(IIILnet/minecraft/world/level/levelgen/structure/Structure;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;"
 		},
 		at = @At("HEAD"),
 		cancellable = true,
@@ -49,7 +55,8 @@ public abstract class StructureManagerCaptureMixin {
 	@Inject(
 		method = {
 			"hasAnyStructureAt(Lnet/minecraft/core/BlockPos;)Z",
-			"structureHasPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/StructureStart;)Z"
+			"structureHasPieceAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/StructureStart;)Z",
+			"structureHasPieceAt(IIILnet/minecraft/world/level/levelgen/structure/StructureStart;)Z"
 		},
 		at = @At("HEAD"),
 		cancellable = true,
@@ -59,7 +66,7 @@ public abstract class StructureManagerCaptureMixin {
 		if (CaptureGuard.active()) callback.setReturnValue(Boolean.FALSE);
 	}
 
-	@Inject(method = "getAllStructuresAt(Lnet/minecraft/core/BlockPos;)Ljava/util/Map;", at = @At("HEAD"), cancellable = true, require = 0)
+	@Inject(method = { "getAllStructuresAt(Lnet/minecraft/core/BlockPos;)Ljava/util/Map;", "getAllStructuresAt(III)Ljava/util/Map;" }, at = @At("HEAD"), cancellable = true, require = 0)
 	private void seedgenglobe$noStructures(CallbackInfoReturnable<Map<?, ?>> callback) {
 		if (CaptureGuard.active()) callback.setReturnValue(Collections.emptyMap());
 	}
@@ -67,7 +74,9 @@ public abstract class StructureManagerCaptureMixin {
 	@Inject(
 		method = {
 			"startsForStructure(Lnet/minecraft/world/level/ChunkPos;Ljava/util/function/Predicate;)Ljava/util/List;",
-			"startsForStructure(Lnet/minecraft/core/SectionPos;Lnet/minecraft/world/level/levelgen/structure/Structure;)Ljava/util/List;"
+			"startsForStructure(Lnet/minecraft/core/SectionPos;Lnet/minecraft/world/level/levelgen/structure/Structure;)Ljava/util/List;",
+			"startsForStructure(IILjava/util/function/Predicate;)Ljava/util/List;",
+			"startsForStructure(IILnet/minecraft/world/level/levelgen/structure/Structure;)Ljava/util/List;"
 		},
 		at = @At("HEAD"),
 		cancellable = true,

@@ -30,10 +30,10 @@
 	],
 	"depends": {
 		"fabricloader": ">=0.19.5",
-		"minecraft": ">=26.1 <26.3",
+		"minecraft": ">=26.1 <26.4",
 		"java": ">=25",
 		"fabric-api": "*",
-		"bigglobe": ">=6.0.0",
+		"bigglobe": ">=6.5.0",
 		"distanthorizons": ">=3.0.0 <4"
 	},
 	"suggests": {

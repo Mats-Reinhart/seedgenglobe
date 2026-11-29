@@ -11,14 +11,15 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.material.FluidState;
 
+import builderb0y.bigglobe.features.FeatureAdapter;
 import builderb0y.bigglobe.features.RawFeature;
 import builderb0y.bigglobe.features.SingleBlockFeature;
 import builderb0y.bigglobe.scripting.wrappers.WorldWrapper;
+import builderb0y.bigglobe.scripting.wrappers.entries.ConfiguredFeatureEntry;
 import builderb0y.bigglobe.util.WorldOrChunk;
 import builderb0y.bigglobe.util.coordinators.Coordinator;
 
@@ -97,11 +98,18 @@ final class CaptureWorld implements WorldOrChunk {
 		return this.seed;
 	}
 
+	/**
+	 * Like Big Globe's ChunkDelegator: only raw features can generate here. Big Globe 6.5 hands over its own entry for
+	 * the configured feature, whose object is a {@code ConfiguredFeature} (a feature and its configuration) up to
+	 * Minecraft 26.2 and, on 26.3, the feature itself, which carries its configuration ({@link Features}).
+	 */
 	@Override
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	public boolean placeFeature(BlockPos pos, ConfiguredFeature<?, ?> feature, RandomSource random) {
-		if (feature.feature() instanceof RawFeature rawFeature && this.wrapper != null) {
-			return rawFeature.generate(this.wrapper, feature.config(), pos);
+	public boolean placeFeature(BlockPos pos, ConfiguredFeatureEntry feature, RandomSource random) {
+		Object object = feature.object();
+		Object placed = object instanceof RawFeature ? object : Features.feature(object);
+		if (placed instanceof RawFeature rawFeature && this.wrapper != null && Features.config(object) instanceof FeatureAdapter.Config config) {
+			return rawFeature.generate(this.wrapper, config, pos);
 		}
 		throw new UnsupportedOperationException("The provided feature cannot generate during raw generation.");
 	}

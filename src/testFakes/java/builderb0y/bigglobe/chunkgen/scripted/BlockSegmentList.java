@@ -14,7 +14,8 @@ import builderb0y.bigglobe.columns.ScriptedColumn;
  * <li>segments are kept bottom-up and their minY/maxY are inclusive;</li>
  * <li>computeLightLevels gives each segment the sky light that reaches its top, and the light passing through
  * a segment drops by the opacity of its top block times its height;</li>
- * <li>forEach reports maximal runs of equal states, lowest run first;</li>
+ * <li>forEachTopToBottom reports maximal runs of equal states, highest run first (Big Globe 6.5; 6.4's forEach went
+ * lowest first);</li>
  * <li>getSkyLight dims the segment's light by the opacity of the block at y for every block above y.</li>
  * </ul>
  */
@@ -68,18 +69,18 @@ public class BlockSegmentList extends ArrayList<BlockSegmentList.LitSegment> {
 			this.states = states;
 		}
 
-		public void forEach(ScriptedColumn column, SegmentConsumer action) {
+		public void forEachTopToBottom(ScriptedColumn column, SegmentConsumer action) {
 			if (this.single) {
 				action.accept(this.minY, this.maxY, this.states.apply(this.minY));
 				return;
 			}
-			int start = this.minY;
-			BlockState current = this.getBlockState(column, start);
-			for (int y = this.minY + 1; y <= this.maxY + 1; y++) {
-				BlockState state = y <= this.maxY ? this.getBlockState(column, y) : null; // null closes the last run
+			int top = this.maxY;
+			BlockState current = this.getBlockState(column, top);
+			for (int y = this.maxY - 1; y >= this.minY - 1; y--) {
+				BlockState state = y >= this.minY ? this.getBlockState(column, y) : null; // null closes the last run
 				if (state != current) {
-					action.accept(start, y - 1, current);
-					start = y;
+					action.accept(y + 1, top, current);
+					top = y;
 					current = state;
 				}
 			}

@@ -22,7 +22,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -105,7 +105,8 @@ public final class LodStructures {
 	/** The values to compute before overriding, per combination of raw overriders (bit = overrider index). */
 	private final ConcurrentHashMap<Long, Precompute> precomputes = new ConcurrentHashMap<>();
 	final @Nullable DifficultyInstance difficulty;
-	private final Climate.Sampler sampler;
+	/** Biomes for structure pieces and the early biome check. */
+	private final BiomeLookup biomes;
 	private volatile @Nullable PalettedContainerFactory containers;
 
 	final AtomicLong sections = new AtomicLong(), sectionsWithBlocks = new AtomicLong(), pieces = new AtomicLong(), placeNanos = new AtomicLong();
@@ -126,9 +127,12 @@ public final class LodStructures {
 		this.levelMaxY = level.getMinY() + level.getHeight();
 		this.columnSeed = generator.columnSeed;
 		this.locatorContext = new StructureLocator.Context(generator, generator.configuredColumnFactory(level, ColumnUsage.GENERIC.dhHints(0)), level);
+		// the climate sampler Big Globe 6.5's context carries: RandomState.sampler() on 26.1 and 26.2, one made for the
+		// context on 26.3 (which has no RandomState.sampler()); only a biome source that is not Big Globe's reads it
+		this.biomes = new BiomeLookup(generator.biome_source(), this.locatorContext.climateSampler(), level.getChunkSource().randomState(), plains(level));
 		GlobeConfig config = GlobeConfig.get();
-		this.locator = new LodStructureLocator(generator.structureLocator(), false);
-		this.centredLocator = config.earlyBiomeCheck ? new LodStructureLocator(generator.structureLocator(), true) : this.locator;
+		this.locator = new LodStructureLocator(generator.structureLocator(), this.biomes, false);
+		this.centredLocator = config.earlyBiomeCheck ? new LodStructureLocator(generator.structureLocator(), this.biomes, true) : this.locator;
 		this.overriders = generator.getOverriders();
 		this.structureRegistry = StructureLocator.structureRegistry(level);
 		this.fullDetail = config.structureDetail;
@@ -139,7 +143,6 @@ public final class LodStructures {
 			? CaveOverriders.find(generator, raw)
 			: CaveOverriders.Result.none(raw.length, "");
 		this.caveOnly = this.caveDecision.caveOnly();
-		this.sampler = level.getChunkSource().randomState().sampler();
 		DifficultyInstance difficulty = null;
 		try {
 			difficulty = this.levelAccess.getCurrentDifficultyAt(new BlockPos(0, Math.max(this.levelMinY, 64), 0));
@@ -220,7 +223,9 @@ public final class LodStructures {
 					"SeedGenGlobe: {} checks the centre column of a chunk for {}'s biomes before Minecraft looks at its surroundings{}",
 					name,
 					centred,
-					structures.centredLocator == structures.locator ? " (off: earlyBiomeCheck=false)" : ""
+					structures.centredLocator == structures.locator ? " (off: earlyBiomeCheck=false)"
+						: structures.columnBiomeList() ? " (from Big Globe's column biome list)"
+						: " (reading the column top down: this biome source has no column biome list)"
 				);
 			}
 			if (!structures.caveDecision.note().isEmpty()) {
@@ -338,6 +343,11 @@ public final class LodStructures {
 		return String.join(", ", names);
 	}
 
+	/** Whether the biome source has Big Globe 6.5's list of the biomes a column can have, for the early biome check. */
+	boolean columnBiomeList() {
+		return this.biomes.scripted() != null && this.biomes.scripted().column_biomes != null;
+	}
+
 	/** The locator a structure set's placement reports to. */
 	LodStructureLocator locatorFor(Placement placement) {
 		return placement.centred() ? this.centredLocator : this.locator;
@@ -361,8 +371,17 @@ public final class LodStructures {
 		return containers;
 	}
 
-	Holder<Biome> biomeAt(int quartX, int quartY, int quartZ) {
-		return this.generator.biome_source().getNoiseBiome(quartX, quartY, quartZ, this.sampler);
+	@Nullable Holder<Biome> biomeAt(int quartX, int quartY, int quartZ) {
+		return this.biomes.at(quartX, quartY, quartZ);
+	}
+
+	static @Nullable Holder<Biome> plains(ServerLevel level) {
+		try {
+			return level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
+		}
+		catch (RuntimeException exception) {
+			return null;
+		}
 	}
 
 	/** The generator closes: errors from here on come from the server going away and are not logged. */
@@ -451,10 +470,14 @@ public final class LodStructures {
 		long checked = this.centredLocator.checked.get();
 		if (this.centredLocator != this.locator && checked > 0L) {
 			long rejected = this.centredLocator.rejected.get();
+			long listed = this.centredLocator.listed.get();
 			lines.add(String.format(
 				Locale.ROOT,
-				"Early biome check (%s): %,d of %,d candidate chunks (%.0f%%) ruled out by the biomes of their centre column",
-				this.centredSets(), rejected, checked, 100.0D * rejected / checked
+				"Early biome check (%s): %,d of %,d candidate chunks (%.0f%%) ruled out by the biomes of their centre column (%s)",
+				this.centredSets(), rejected, checked, 100.0D * rejected / checked,
+				listed == checked ? "Big Globe's column biome list"
+					: listed == 0L ? "read top down"
+					: String.format(Locale.ROOT, "%,d from Big Globe's column biome list, the rest read top down", listed)
 			));
 		}
 		if (!this.fullPrecompute) {

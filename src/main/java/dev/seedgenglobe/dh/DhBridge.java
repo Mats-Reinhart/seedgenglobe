@@ -25,13 +25,13 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 
 import builderb0y.bigglobe.chunkgen.BigGlobeScriptedChunkGenerator;
 import builderb0y.bigglobe.features.FlowerControllerFeature;
 
 import dev.seedgenglobe.GlobeConfig;
 import dev.seedgenglobe.SeedGenGlobe;
+import dev.seedgenglobe.structures.Features;
 import dev.seedgenglobe.structures.LodStructures;
 import dev.seedgenglobe.terrain.GlobeTerrain;
 import dev.seedgenglobe.terrain.GroundCover;
@@ -211,13 +211,14 @@ public final class DhBridge {
 		}
 	}
 
-	/** Big Globe's overworld flower controller, which decides where flower patches grow. */
+	/**
+	 * Big Globe's overworld flower controller, which decides where flower patches grow: a configured feature up to
+	 * Minecraft 26.2, a feature that carries its configuration on 26.3 ({@link Features}).
+	 */
 	static @Nullable FlowerControllerFeature.Config overworldFlowers(ServerLevel level) {
 		try {
-			Object feature = level.registryAccess()
-				.lookupOrThrow(Registries.CONFIGURED_FEATURE)
-				.getValue(Identifier.parse("bigglobe:overworld/surface_flowers"));
-			if (feature instanceof ConfiguredFeature<?, ?> configured && configured.config() instanceof FlowerControllerFeature.Config config) return config;
+			Object feature = Features.byId(level.registryAccess(), Identifier.parse("bigglobe:overworld/surface_flowers"));
+			if (Features.config(feature) instanceof FlowerControllerFeature.Config config) return config;
 		}
 		catch (RuntimeException | LinkageError error) {
 			SeedGenGlobe.LOGGER.debug("SeedGenGlobe: no Big Globe flower controller", error);

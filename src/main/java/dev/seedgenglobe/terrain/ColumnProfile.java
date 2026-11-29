@@ -36,7 +36,7 @@ public final class ColumnProfile implements BlockSegmentList.SegmentConsumer {
 	public int surfaceRun;
 	public @Nullable Holder<Biome> biome;
 
-	// scratch for expanding one segment, filled bottom-up by accept()
+	// scratch for expanding one segment, filled top-down by accept()
 	private int scratchCount;
 	private BlockState[] scratchStates = new BlockState[8];
 	private int[] scratchMin = new int[8];
@@ -75,8 +75,10 @@ public final class ColumnProfile implements BlockSegmentList.SegmentConsumer {
 				this.add(air, top, cursor, segmentSky, 0);
 			}
 			this.scratchCount = 0;
-			segment.forEach(column, this); // fills scratch bottom-up
-			for (int run = this.scratchCount; --run >= 0;) {
+			// Big Globe 6.5 reports a segment's runs top-down (its "DH hyperspeed generation" fix; 6.4 went bottom-up
+			// and named the method forEach), the order runs are added in here
+			segment.forEachTopToBottom(column, this);
+			for (int run = 0; run < this.scratchCount; run++) {
 				int runBottom = Math.max(this.scratchMin[run], bottom);
 				int runTop = Math.min(this.scratchMax[run] + 1, top);
 				if (runTop <= runBottom) continue;

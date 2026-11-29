@@ -3,13 +3,16 @@ package dev.seedgenglobe.terrain;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -29,8 +32,9 @@ import dev.seedgenglobe.SeedGenGlobe;
  * <p>
  * Big Globe places trees as features after terrain generation, so its terrain layers alone produce bare forests.
  * This model reads the same world traits Big Globe's tree dispatcher reads (foliage at the surface, the wood
- * palette, enabled decorations, rivers and beaches) and puts leaves of the right species where trees would grow,
- * with heights following the same foliage-driven height formulas as Big Globe's tree features.
+ * palette, enabled decorations, surface overrides) and the ground its natural trees need, and puts leaves of the
+ * right species where trees would grow, with heights following the same foliage-driven height formulas as Big
+ * Globe's tree features.
  * <p>
  * Near the player (cells up to 4 blocks wide) individual trees are placed on an 8 block jittered grid, matching
  * Big Globe's density of four tree attempts per chunk. Further out every LOD cell gets canopy with the probability
@@ -44,6 +48,12 @@ public final class CanopyModel {
 
 	static final byte NONE = 0, SPLIT = 1, CONE = 2, NARROW = 3, TALL = 4, FLAT = 5;
 
+	/** Big Globe's {@code trees/common/field_ground_replacements}: what a natural tree's origin must stand on. */
+	static final String[] TREE_GROUND = {
+		"grass_block", "podzol", "bigglobe:overgrown_podzol", "farmland", "coarse_dirt", "rooted_dirt", "mud", "packed_mud",
+		"sand", "red_sand", "bigglobe:overgrown_sand"
+	};
+
 	/** Lookups shared by all workers of one terrain. Immutable after creation apart from the palette cache. */
 	public static final class Shared {
 
@@ -52,10 +62,12 @@ public final class CanopyModel {
 		final WorldTraitInfo foliage;
 		final WorldTraitInfo palette;
 		final @Nullable WorldTraitInfo decorations;
-		final @Nullable WorldTraitInfo inRiver;
-		final @Nullable WorldTraitInfo exactSurfaceY;
 		final @Nullable ColumnValueInfo surfaceOverride;
-		final int seaLevel;
+		/**
+		 * The blocks Big Globe's natural trees can stand on (the keys of its tree generators' {@code groundReplacements}):
+		 * a tree whose origin is not on one of them is not placed.
+		 */
+		final Set<Block> treeGround = new HashSet<>();
 		final long seed;
 		final ConcurrentHashMap<Object, PaletteInfo> palettes = new ConcurrentHashMap<>();
 		final ConcurrentHashMap<Class<?>, Accessor> decorationAccessors = new ConcurrentHashMap<>();
@@ -67,10 +79,11 @@ public final class CanopyModel {
 			this.foliage = traitsById.get("bigglobe:foliage_at_surface");
 			this.palette = traitsById.get("bigglobe:wood_palette");
 			this.decorations = traitsById.get("bigglobe:enabled_decorations");
-			this.inRiver = traitsById.get("bigglobe:in_river");
-			this.exactSurfaceY = traitsById.get("bigglobe:exact_surface_y");
 			this.surfaceOverride = valuesById.get("bigglobe:overworld/surface_states_override");
-			this.seaLevel = terrain.seaLevel;
+			for (String id : TREE_GROUND) {
+				Block block = GroundCover.Shared.block(id);
+				if (block != null) this.treeGround.add(block);
+			}
 			this.seed = terrain.worldInfo.seed() ^ 0x5EED_6E01_0BE7_7EE5L;
 		}
 
@@ -156,21 +169,21 @@ public final class CanopyModel {
 		int surfaceY = profile.surfaceTop;
 		boolean snowLayer = top.getBlock() == Blocks.SNOW;
 		int groundY = surfaceY;
+		BlockState ground = top;
 		if (snowLayer) {
 			// the snow layer sits on the real ground
 			groundY = profile.bottoms[profile.surfaceRun];
+			ground = profile.surfaceRun + 1 < profile.count ? profile.states[profile.surfaceRun + 1] : top;
 		}
 		Shared s = this.shared;
+		// Big Globe 6.5.1 dropped the "foliage feature" decision tree, which kept trees out of rivers, off beaches and
+		// out of shallows: a natural tree now only needs ground its trunk can stand on (grass, dirt, mud, sand, ...)
+		if (!s.treeGround.contains(ground.getBlock())) return;
 		WorldTraits traits = s.traits;
 		Object foliageValue = s.foliage.get(traits, column, surfaceY);
 		if (!(foliageValue instanceof Number number)) return;
 		float foliage = number.floatValue();
 		if (!(foliage > 0.0F)) return;
-		if (s.inRiver != null && Boolean.TRUE.equals(s.inRiver.get(traits, column, surfaceY))) return;
-		if (s.exactSurfaceY != null && s.exactSurfaceY.get(traits, column, surfaceY) instanceof Number exact) {
-			// Big Globe's foliage feature decision tree gives beaches and shallows no trees.
-			if (exact.doubleValue() < s.seaLevel + 4.0D) return;
-		}
 		if (s.decorations != null) {
 			Object decorations = s.decorations.get(traits, column, surfaceY);
 			if (decorations != null) {
@@ -213,7 +226,8 @@ public final class CanopyModel {
 			case "birch" -> new PaletteInfo(NARROW, 12.0D, 6.0D, leaves, log);
 			case "jungle" -> new PaletteInfo(TALL, 16.0D, 8.0D, leaves, log);
 			case "acacia" -> new PaletteInfo(FLAT, 8.0D, 4.0D, leaves, log);
-			case "oak", "mangrove" -> new PaletteInfo(SPLIT, 4.0D, 4.0D, leaves, log);
+			// Minecraft 26.3's poplars grow from Big Globe 6.5's split tree generator: 4 - 4 * foliage * log2(random)
+			case "oak", "mangrove", "poplar_orange", "poplar_red", "poplar_yellow" -> new PaletteInfo(SPLIT, 4.0D, 4.0D, leaves, log);
 			default -> new PaletteInfo(SPLIT, 6.0D, 4.0D, leaves, log);
 		};
 	}
